@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Electronics</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="css/tailwind.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Inter:wght@300;400;600&display=swap');
@@ -26,6 +26,7 @@
             transition: all 0.3s ease;
         }
     </style>
+    <script src="auth_guard.js" defer></script>
 </head>
 <body class="bg-white text-gray-900">
 
@@ -193,6 +194,15 @@
             cart.push(product);
             localStorage.setItem('myShopCart', JSON.stringify(cart));
             updateCartDisplay();
+            
+            const _token = localStorage.getItem('token');
+            if (_token) {
+                fetch('/api/cart', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${_token}` },
+                    body: JSON.stringify({ cart: cart })
+                }).catch(e => console.error("Sync error", e));
+            }
             alert("Added Sale Item to Cart!");
         }
 

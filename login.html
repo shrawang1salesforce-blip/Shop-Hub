@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - ShopHub</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="css/tailwind.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 </head>
 <body class="bg-gray-50 flex items-center justify-center min-h-screen">
@@ -37,28 +37,51 @@
     </div>
 
     <script>
-       document.getElementById('loginForm').addEventListener('submit', function(e) {
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     
     const email = document.getElementById('emailInput').value;
     const password = document.querySelector('input[type="password"]').value;
 
-    // Retrieve the stored user data
-    const storedUser = localStorage.getItem(email);
-
-    if (storedUser) {
-        const userData = JSON.parse(storedUser);
-
-        // Check if the password matches
-        if (userData.password === password) {
-            localStorage.setItem('userName', userData.name);
+    try {
+        const response = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email, password: password })
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            localStorage.setItem('userName', data.userName);
             localStorage.setItem('isLoggedIn', 'true');
+            localStorage.setItem('token', data.token); // Store session token
+
+            // Sync cart logic
+            let localCart = JSON.parse(localStorage.getItem('myShopCart')) || [];
+            if (localCart.length > 0) {
+                await fetch('/api/cart', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${data.token}` },
+                    body: JSON.stringify({ cart: localCart })
+                });
+            } else {
+                try {
+                    const res = await fetch('/api/cart', { headers: { 'Authorization': `Bearer ${data.token}` } });
+                    if (res.ok) {
+                        const serverCart = await res.json();
+                        localStorage.setItem('myShopCart', JSON.stringify(serverCart));
+                    }
+                } catch(e) {}
+            }
+
             window.location.href = 'home.html';
         } else {
-            alert("Invalid password. Please try again.");
+            alert(data.error || "Invalid credentials.");
         }
-    } else {
-        alert("No account found with this email. Please sign up.");
+    } catch (error) {
+        console.error('Error:', error);
+        alert("Server error. Please try again later.");
     }
 });
     </script>

@@ -198,6 +198,7 @@
         @media (max-width: 1024px) { .product-grid { grid-template-columns: repeat(2, 1fr); } }
         @media (max-width: 600px) { .product-grid { grid-template-columns: 1fr; } }
     </style>
+    <script src="auth_guard.js" defer></script>
 </head>
 <body>
 
@@ -474,6 +475,15 @@
                 cart.push(product);
                 localStorage.setItem('myShopCart', JSON.stringify(cart));
                 updateCartDisplay();
+                
+                const _token = localStorage.getItem('token');
+                if (_token) {
+                    fetch('/api/cart', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${_token}` },
+                        body: JSON.stringify({ cart: cart })
+                    }).catch(e => console.error("Sync error", e));
+                }
                 alert(`${product.name} added to cart!`);
             });
         });

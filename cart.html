@@ -4,12 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Your Cart | ShopHub</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="css/tailwind.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
         body { font-family: 'Inter', sans-serif; background-color: #f9fafb; }
     </style>
+    <script src="auth_guard.js" defer></script>
 </head>
 <body class="p-4 md:p-12">
 
@@ -39,14 +40,35 @@
     </div>
 
     <script>
-        // Function to render the cart based on LocalStorage
-        function renderCart() {
+        async function renderCart() {
             const cartDisplay = document.getElementById('cart-display');
             const summary = document.getElementById('cart-summary');
             const totalPrice = document.getElementById('total-price');
             
-            // Getting the cart from storage
-            let cart = JSON.parse(localStorage.getItem('myShopCart')) || [];
+            let cart = [];
+            const token = localStorage.getItem('token');
+            
+            if (!token) {
+                alert('Please login or signup to view and manage your cart.');
+                window.location.href = 'login.html';
+                return;
+            }
+            
+            try {
+                const res = await fetch('/api/cart', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (res.ok) {
+                    cart = await res.json();
+                } else if (res.status === 401 || res.status === 403) {
+                    localStorage.clear();
+                    alert("Session expired or invalid. Please login again.");
+                    window.location.href = 'login.html';
+                    return;
+                }
+            } catch (e) {
+                console.error("Error fetching cart from server", e);
+            }
 
             if (cart.length === 0) {
                 cartDisplay.innerHTML = `
@@ -69,7 +91,7 @@
                         <div class="flex items-center gap-4">
                             <img src="${item.image}" class="w-16 h-16 object-cover rounded-lg">
                             <div>
-                                <h3 class="font-bold text-gray-800">${item.name}</h3>
+                                <h3 class="font-bold text-gray-800">${item.product_name || item.name}</h3>
                                 <p class="text-sm text-purple-600 font-semibold">₹${item.price}</p>
                             </div>
                         </div>
@@ -83,18 +105,55 @@
             totalPrice.innerText = total;
         }
 
-        // Function to remove items
-        window.removeItem = function(index) {
-            let cart = JSON.parse(localStorage.getItem('myShopCart')) || [];
-            cart.splice(index, 1);
-            localStorage.setItem('myShopCart', JSON.stringify(cart));
-            renderCart();
+        window.removeItem = async function(index) {
+            let cart = [];
+            const token = localStorage.getItem('token');
             
-            // Optional: Update the badge count if you have a shared JS file
-            // But since we aren't changing home.html, we just update the storage.
+            if (!token) {
+                alert('Please login or signup to view and manage your cart.');
+                window.location.href = 'login.html';
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/cart', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (res.ok) {
+                    cart = await res.json();
+                } else if (res.status === 401 || res.status === 403) {
+                    localStorage.clear();
+                    alert("Session expired or invalid. Please login again.");
+                    window.location.href = 'login.html';
+                    return;
+                }
+                
+                cart.splice(index, 1);
+                
+                const postRes = await fetch('/api/cart', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ cart: cart })
+                });
+
+                if (!postRes.ok && (postRes.status === 401 || postRes.status === 403)) {
+                    localStorage.clear();
+                    alert("Session expired or invalid. Please login again.");
+                    window.location.href = 'login.html';
+                    return;
+                } else if (postRes.ok) {
+                    localStorage.setItem('myShopCart', JSON.stringify(cart));
+                }
+            } catch (e) {
+                console.error(e);
+            }
+            renderCart();
         };
 
-        // Load cart on page start
         renderCart();
     </script>
 </body>
